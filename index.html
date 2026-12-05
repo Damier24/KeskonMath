@@ -75,6 +75,7 @@ textarea{width:100%;min-height:200px;font:12px/1.4 ui-monospace,Menlo,monospace}
 details{border-radius:18px;padding:12px 16px;margin-bottom:14px}
 summary{cursor:pointer;color:var(--rl)}
 .msg{color:var(--ok);font-size:13px;margin-top:8px}
+.msg.err{color:#fca5a5}
 #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;border-radius:99px;padding:9px 18px;font-size:14px;transition:opacity .25s,transform .3s cubic-bezier(.2,.8,.2,1);z-index:20;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .cw{display:flex;gap:14px}
@@ -516,8 +517,8 @@ function dedupe(d){
   return{...d,shows:L};
 }
 let RV=0,RC=null,ST=0,RT=0;
-function save(){FRESH=false;RV++;clearTimeout(ST);try{localStorage.setItem("sv1",JSON.stringify(S))}catch(e){}}
-function saveSoon(){FRESH=false;RV++;clearTimeout(ST);ST=setTimeout(()=>{try{localStorage.setItem("sv1",JSON.stringify(S))}catch(e){}},500)}
+function save(){FRESH=false;RV++;clearTimeout(ST);try{localStorage.setItem("sv1",JSON.stringify(S))}catch(e){}sbDirty()}
+function saveSoon(){FRESH=false;RV++;clearTimeout(ST);ST=setTimeout(()=>{try{localStorage.setItem("sv1",JSON.stringify(S))}catch(e){}},500);sbDirty()}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&!FRESH)save();if(document.hidden&&!FFRESH)fmSave()});
 
 let S=load(),tab="home",F=new Set(),NT=new Set(),SP=null,POP=null,MSG="",MODE="series";
@@ -626,7 +627,7 @@ function toggleMenu(){const m=$("#menu"),o=!m.classList.contains("on");m.classLi
 function closeMenu(){$("#menu").classList.remove("on");document.querySelector(".mb").setAttribute("aria-expanded","false")}
 document.addEventListener("click",e=>{if(!e.target.closest("#menu,.mb"))closeMenu()});
 function viewData(){
-  return `<div class="it"><div class="hd"><div class="t">TMDB</div></div><p class="sub" style="margin:6px 0 10px">Clé API v3 ou jeton v4. Jaquettes, notes et résumés sont mis en cache dans ta liste.</p>
+  return `${sbBlock()}<div class="it"><div class="hd"><div class="t">TMDB</div></div><p class="sub" style="margin:6px 0 10px">Clé API v3 ou jeton v4. Jaquettes, notes et résumés sont mis en cache dans ta liste.</p>
     <div class="row"><input id="tk" value="${esc(getKey())}" style="flex:1;min-width:180px" autocomplete="off"><button class="btn g" data-a="savekey">Enregistrer</button><button class="btn" data-a="sync">Synchroniser TMDB</button></div><div class="msg" id="sm"></div></div>
     <p class="sub">Copie le JSON pour sauvegarder ta liste, ou colle-en un pour la restaurer. Les données sont déjà gardées dans ce navigateur.</p>
     <div class="row" style="margin-bottom:10px"><button class="btn" data-a="exp">Exporter</button><button class="btn g" data-a="cp">Copier</button><button class="btn g" data-a="imp">Importer le texte</button><input type="file" id="fi" accept=".json,application/json"></div>
@@ -681,6 +682,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-a]");if(!b)return;
   const a=b.dataset.a,id=b.dataset.id,v=b.dataset.v;
   if(a.startsWith("fm")){fmClick(b,a,id,v);return}
+  if(a==="sbsync"){sbSync(true);return}
   const s=S.shows.find(x=>x.id===id);
   if(a==="tab"){const o=TORD.indexOf(tab),k=TORD.indexOf(v);MDIR=k>o?"R":k<o?"L":"";tab=v;MSG="";FMSG="";closeMenu();render();window.scrollTo(0,0)}
   else if(a==="rate")rateChoice(id,+v);
@@ -1281,8 +1283,8 @@ function fmDedupe(d){
   return{...d,movies:L};
 }
 let FRV=0,FRC=null,FST=0,FRT=0;
-function fmSave(){FFRESH=false;FRV++;clearTimeout(FST);try{localStorage.setItem(FM_LS,JSON.stringify(FM))}catch(e){}}
-function fmSaveSoon(){FFRESH=false;FRV++;clearTimeout(FST);FST=setTimeout(()=>{try{localStorage.setItem(FM_LS,JSON.stringify(FM))}catch(e){}},500)}
+function fmSave(){FFRESH=false;FRV++;clearTimeout(FST);try{localStorage.setItem(FM_LS,JSON.stringify(FM))}catch(e){}sbDirty()}
+function fmSaveSoon(){FFRESH=false;FRV++;clearTimeout(FST);FST=setTimeout(()=>{try{localStorage.setItem(FM_LS,JSON.stringify(FM))}catch(e){}},500);sbDirty()}
 let FM=fmLoad(),FF=new Set(),FNT=new Set(),FSP=null,FPOP=null,FMSG="";
 
 function fmProfile(){
@@ -1421,7 +1423,7 @@ function fmViewWatch(){
 }
 
 function fmViewData(){
-  return `<div class="it"><div class="hd"><div class="t">TMDB Films</div></div><p class="sub" style="margin:6px 0 10px">Clé API v3 ou jeton v4. Affiches, durées, notes et résumés des films sont mis en cache séparément des séries.</p>
+  return `${sbBlock()}<div class="it"><div class="hd"><div class="t">TMDB Films</div></div><p class="sub" style="margin:6px 0 10px">Clé API v3 ou jeton v4. Affiches, durées, notes et résumés des films sont mis en cache séparément des séries.</p>
     <div class="row"><input id="fmtk" value="${esc(fmGetKey())}" style="flex:1;min-width:180px" autocomplete="off"><button class="btn g" data-a="fmsavekey">Enregistrer</button><button class="btn" data-a="fmsync">Synchroniser TMDB</button></div><div class="msg" id="fmsm"></div></div>
     <p class="sub">Copie le JSON pour sauvegarder ta liste films, ou colle-en un pour la restaurer.</p>
     <div class="row" style="margin-bottom:10px"><button class="btn" data-a="fmexp">Exporter</button><button class="btn g" data-a="fmcp">Copier</button><button class="btn g" data-a="fmimp">Importer le texte</button><input type="file" id="fmfi" accept=".json,application/json"></div>
@@ -1922,12 +1924,281 @@ document.addEventListener("input",e=>{
   else if(e.target.id==="fmvbi"){const v=e.target.value;fmVSug(v);clearTimeout(FVB.t);FVB.t=setTimeout(()=>fmVSugTm(v),450)}
 });
 
+/* ===== SYNCHRO PARTAGÉE (Supabase) — séries + films, ligne unique id="main" =====
+   Principe : le stockage local reste la source d’affichage (marche hors ligne).
+   À chaque modif → fusion avec la ligne distante puis envoi. Fusion à 3 voies sur vu / masqué / watchlist / note,
+   suppressions comprises, pour que deux personnes puissent modifier sans s’écraser. */
+const SB_URL="https://duttzrqqiiwlfpcjngsmt.supabase.co",
+      SB_KEY="sb_publishable_MiQlg3UcEdbsLreRtZSGMw_325Z-SWd",
+      SB_TABLE="shared_watchlist",SB_ID="main",SB_BK="sb_base";
+const SB_ON=!!(SB_URL&&SB_KEY&&!/COLLE/.test(SB_KEY));
+var SB={ready:false,busy:false,again:false,dirty:false,rev:0,t:0,due:0,n:0,ts:null,base:null,sig:0,last:0,st:SB_ON?"sync":"off",msg:"",fatal:false,pend:false,fs:FRESH,fm:FFRESH,incoming:false};
+try{const b=JSON.parse(localStorage.getItem(SB_BK));if(b&&b.s&&b.m){SB.base={s:b.s,m:b.m};SB.ts=b.ts||null}}catch(e){}
+
+const SB_U=["seen","h","w","r"];
+const sbPj=o=>(o.seen?1:0)+"|"+(o.h?1:0)+"|"+(o.w?1:0)+"|"+(+o.r||0);
+const sbEmpty=v=>v==null||v===""||v===false||v===0||(Array.isArray(v)&&!v.length);
+function stab(v){
+  if(Array.isArray(v))return"["+v.map(stab).join(",")+"]";
+  if(v&&typeof v==="object")return"{"+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+":"+stab(v[k])).join(",")+"}";
+  return JSON.stringify(v);
+}
+function sbNorm(o){
+  const n={};
+  Object.keys(o).forEach(k=>{
+    if(SB_U.includes(k))return;
+    const v=o[k];if(sbEmpty(v))return;
+    n[k]=k==="from"?[...new Set(v)].sort():v;
+  });
+  n.seen=!!o.seen;n.h=!!o.h;n.w=!!o.w;n.r=+o.r||0;
+  return stab(n);
+}
+function sbSameList(A,B){
+  if(A.length!==B.length)return false;
+  const m=new Map();A.forEach(o=>m.set(o.id,sbNorm(o)));
+  return B.every(o=>m.get(o.id)===sbNorm(o));
+}
+const sbMap=l=>{const m={};(l||[]).forEach(o=>{if(o&&o.id)m[o.id]=sbPj(o)});return m};
+function sbSig(){
+  let h=2166136261,s="";
+  S.shows.forEach(o=>{s+=o.id+sbPj(o)+";"});s+="#";
+  FM.movies.forEach(o=>{s+=o.id+sbPj(o)+";"});
+  for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}
+  return h>>>0;
+}
+
+/* --- fusion d’un élément : champs « utilisateur » à 3 voies (base = dernier état distant connu), le reste = cache TMDB --- */
+function sbMergeItem(L,R,B){
+  const out={...L};let ch=false;
+  const bs=B?B.split("|"):null;
+  SB_U.forEach((f,i)=>{
+    const l=f==="r"?(+L.r||0):!!L[f],r=f==="r"?(+R.r||0):!!R[f];
+    let v;
+    if(l===r)v=l;
+    else if(bs){const b=f==="r"?+bs[3]:bs[i]==="1";v=l===b?r:l}
+    else v=f==="r"?Math.max(l,r):(l||r);
+    if(v!==l){out[f]=v;ch=true}
+  });
+  Object.keys(R).forEach(k=>{
+    if(k==="id"||SB_U.includes(k))return;
+    const rv=R[k],lv=L[k];
+    if(k==="from"){
+      const u=[...new Set([...(Array.isArray(lv)?lv:[]),...(Array.isArray(rv)?rv:[])])];
+      if(u.length!==(Array.isArray(lv)?lv.length:0)){out.from=u;ch=true}
+      return;
+    }
+    if(sbEmpty(rv))return;
+    if(stab(rv)!==stab(lv)){out[k]=rv;ch=true}
+  });
+  return ch?out:L;
+}
+function sbMergeList(Ls,Rs,Bm){
+  const lm=new Map(),rm=new Map(),out=[];
+  Ls.forEach(o=>{if(o&&o.id)lm.set(o.id,o)});
+  Rs.forEach(o=>{if(o&&o.id)rm.set(o.id,o)});
+  lm.forEach((l,id)=>{
+    const r=rm.get(id),b=Bm?Bm[id]:undefined;
+    if(r)out.push(sbMergeItem(l,r,b));
+    else if(b!==undefined&&sbPj(l)===b){/* supprimé à distance, intact ici → on retire */}
+    else out.push(l);
+  });
+  rm.forEach((r,id)=>{
+    if(lm.has(id))return;
+    const b=Bm?Bm[id]:undefined;
+    if(b!==undefined&&sbPj(r)===b)return; /* supprimé ici, intact à distance → reste supprimé */
+    out.push(r);
+  });
+  return out;
+}
+function sbSpace(lk,L,R,Bm,adopt){
+  const Ls=L[lk]||[],Rs=R&&Array.isArray(R[lk])?R[lk]:null;
+  if(!Rs||!Rs.length)return{obj:L,changed:false,push:Ls.length>0};
+  const cat=Math.max(L.cat||0,R.cat||0);
+  const list=adopt?Rs.filter(o=>o&&o.id):sbMergeList(Ls,Rs,Bm);
+  const raw={...R,...L,[lk]:list,cat};
+  const obj=lk==="shows"?dedupe(raw):fmDedupe(raw);
+  return{obj,changed:!sbSameList(Ls,obj[lk])||(L.cat||0)!==cat,push:!sbSameList(Rs,obj[lk])||(R.cat||0)!==cat};
+}
+
+/* --- réseau (REST Supabase, sans bibliothèque) --- */
+const SB_H={apikey:SB_KEY,"Content-Type":"application/json"};
+SB.auth=true; /* envoie aussi Authorization: Bearer <clé> ; si le serveur répond 401, un 2e essai est fait sans (ou avec) cet en-tête */
+const sbPath=p=>String(p).split("?")[0];
+async function sbHttpErr(r,method,path){
+  let tx="",j=null;
+  try{tx=await r.text();j=JSON.parse(tx)}catch(x){}
+  const msg=j&&typeof j==="object"?[j.code,j.message||j.msg||j.error_description||j.error,j.details,j.hint].filter(Boolean).join(" · "):"";
+  const e=new Error(method+" "+sbPath(path)+" → HTTP "+r.status+" · "+(msg||tx.slice(0,200)||r.statusText||"(corps vide)"));
+  e.status=r.status;e.sbShort="HTTP "+r.status;
+  return e;
+}
+function sbNetErr(err,method,path){
+  const off=typeof navigator!=="undefined"&&navigator.onLine===false;
+  const e=new Error(method+" "+sbPath(path)+" → "+(err&&err.name==="AbortError"?"délai dépassé (timeout)":(err&&err.name||"Erreur")+": "+(err&&err.message||err))+(off?" · navigator.onLine=false":""));
+  e.net=true;e.sbShort=err&&err.name==="AbortError"?"timeout":String(err&&err.message||err);
+  return e;
+}
+async function sbFetch(path,opt){
+  opt=opt||{};const method=opt.method||"GET";
+  for(let k=0;k<2;k++){
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),opt.timeout||20000);
+    let r;
+    try{
+      const h={...SB_H,...(opt.headers||{})};
+      if(SB.auth)h.Authorization="Bearer "+SB_KEY;
+      r=await fetch(SB_URL+"/rest/v1/"+path,{method,body:opt.body,headers:h,signal:c.signal,cache:"no-store"});
+    }catch(err){throw sbNetErr(err,method,path)}
+    finally{clearTimeout(t)}
+    if(r.ok)return r;
+    const e=await sbHttpErr(r,method,path);
+    if(r.status===401){SB.auth=!SB.auth;if(k===0)continue} /* 2e essai avec l’autre variante ; si les deux échouent on revient à la variante demandée */
+    throw e;
+  }
+}
+async function sbGet(light){
+  const r=await sbFetch(SB_TABLE+"?id=eq."+SB_ID+"&select="+(light?"updated_at":"payload,updated_at"),{timeout:light?10000:30000});
+  const a=await r.json();
+  if(!a.length)return null;
+  let p=a[0].payload;if(typeof p==="string"){try{p=JSON.parse(p)}catch(e){p=null}}
+  return{ts:a[0].updated_at||null,payload:p&&typeof p==="object"?p:{}};
+}
+async function sbPatch(payload,ts){
+  const f=ts?"updated_at=eq."+encodeURIComponent(ts):"updated_at=is.null";
+  const r=await sbFetch(SB_TABLE+"?id=eq."+SB_ID+"&"+f+"&select=updated_at",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({payload,updated_at:new Date().toISOString()}),timeout:45000});
+  const a=await r.json();
+  return a.length?a[0].updated_at:null;
+}
+async function sbCreate(payload){
+  const r=await sbFetch(SB_TABLE+"?select=updated_at",{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({id:SB_ID,payload,updated_at:new Date().toISOString()}),timeout:45000});
+  const a=await r.json();
+  return a.length?a[0].updated_at:null;
+}
+
+/* --- état / affichage --- */
+function sbText(){
+  if(SB.st==="off")return"Synchro non configurée (clé Supabase manquante).";
+  if(SB.st==="sync")return"Synchro en cours…";
+  if(SB.st==="ok")return"À jour · dernière synchro "+new Date(SB.last).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  return"⚠ "+(SB.msg||"Synchro impossible")+(SB.fatal?"":" — nouvel essai automatique.");
+}
+function sbSet(st,msg,fatal){
+  SB.st=st;SB.msg=msg||"";SB.fatal=!!fatal;
+  const e=document.getElementById("sbs");if(e){e.textContent=sbText();e.classList.toggle("err",st==="err")}
+}
+function sbBlock(){
+  return`<div class="it"><div class="hd"><div class="t">Synchro partagée</div></div><p class="sub" style="margin:6px 0 10px">Séries et films sont partagés avec l’autre personne : tes modifs partent toutes seules et les siennes arrivent en quelques secondes (et au retour sur l’appli).</p>
+    <div class="row"><button class="btn" data-a="sbsync">Synchroniser maintenant</button></div><div class="msg${SB.st==="err"?" err":""}" id="sbs">${esc(sbText())}</div></div>`;
+}
+function sbErrMsg(e){
+  if(e&&e.sbMsg)return e.sbMsg;
+  const m=(e&&e.message)||String(e),st=e&&e.status;let h="";
+  if(st===401)h="clé ou en-tête Authorization refusé";
+  else if(st===403)h="policy RLS manquante pour le rôle anon";
+  else if(st===404)h="table ou route introuvable";
+  else if(e&&e.net)h="le navigateur ne détaille pas la cause : URL/DNS, CORS ou réseau coupé";
+  return m+(h?" (piste : "+h+")":"");
+}
+const sbFatal=e=>!!(e&&e.status>=400&&e.status<500&&e.status!==408&&e.status!==429);
+
+/* --- planification --- */
+function sbSchedule(ms){
+  const due=Date.now()+ms;
+  if(SB.t&&SB.due<=due)return;
+  clearTimeout(SB.t);SB.due=due;SB.t=setTimeout(()=>{SB.t=0;SB.due=0;sbSync()},ms);
+}
+function sbDirty(){
+  if(!SB_ON||typeof SB==="undefined")return;
+  SB.dirty=true;SB.rev++;
+  if(!SB.ready)return;
+  sbSchedule(sbSig()!==SB.sig?1200:25000); /* vu/masqué/watchlist/note → vite ; simple cache TMDB → plus tard */
+}
+function sbBusyUI(){
+  const a=document.activeElement;
+  if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return true;
+  if(document.querySelector("#rate.on,#tr.on,#sq.on,#fp.on"))return true;
+  return tab==="data";
+}
+function sbTryRender(){
+  if(!SB.pend||document.hidden||sbBusyUI())return;
+  SB.pend=false;
+  const y=window.scrollY||0;render();window.scrollTo(0,y);
+  toast("Liste mise à jour");
+}
+function sbSave(){
+  try{localStorage.setItem(SB_BK,JSON.stringify({s:SB.base.s,m:SB.base.m,ts:SB.ts}))}catch(e){}
+}
+
+/* --- cycle complet : lire → fusionner → appliquer en local → envoyer (avec contrôle de concurrence) --- */
+async function sbSync(manual){
+  if(!SB_ON){if(manual)toast("Synchro non configurée");return}
+  if(SB.busy){SB.again=true;return}
+  SB.busy=true;sbSet("sync");
+  const rev0=SB.rev;let gotChange=false;
+  try{
+    let done=false;
+    for(let i=0;i<4&&!done;i++){
+      const row=await sbGet();
+      if(!row){
+        const ts=await sbCreate({v:1,series:S,movies:FM});
+        if(ts){SB.ts=ts;SB.base={s:sbMap(S.shows),m:sbMap(FM.movies)};SB.dirty=false;SB.sig=sbSig();done=true}
+        continue;
+      }
+      const R=row.payload||{};
+      const first=!SB.base;
+      const a=sbSpace("shows",S,R.series,SB.base&&SB.base.s,first&&SB.fs);
+      const b=sbSpace("movies",FM,R.movies,SB.base&&SB.base.m,first&&SB.fm);
+      SB.dirty=false;
+      if(a.changed){S=a.obj;RV++;RC=null;FRESH=false;try{localStorage.setItem("sv1",JSON.stringify(S))}catch(e){}if(MODE==="series")SB.pend=true;gotChange=true}
+      if(b.changed){FM=b.obj;FRV++;FRC=null;FFRESH=false;try{localStorage.setItem(FM_LS,JSON.stringify(FM))}catch(e){}if(MODE==="films")SB.pend=true;gotChange=true}
+      SB.sig=sbSig();
+      /* base = dernier état distant connu (donc ce qu’on lit, puis ce qu’on écrit si l’envoi réussit) */
+      SB.base={s:sbMap(R.series&&R.series.shows),m:sbMap(R.movies&&R.movies.movies)};
+      if(a.push||b.push){
+        const ts=await sbPatch({v:1,series:a.obj,movies:b.obj},row.ts);
+        if(ts===null)continue; /* quelqu’un a écrit entre-temps : on relit et on refusionne */
+        SB.ts=ts;SB.base={s:sbMap(a.obj.shows),m:sbMap(b.obj.movies)};
+      }else SB.ts=row.ts;
+      SB.fs=SB.fm=false;done=true;
+    }
+    if(!done)throw Object.assign(new Error("conflit"),{sbMsg:"GET/POST "+SB_TABLE+" → HTTP 200 mais aucune ligne « "+SB_ID+" » lisible après 4 essais (policy SELECT manquante, ou écritures concurrentes en boucle)."});
+    sbSave();SB.last=Date.now();SB.ready=true;sbSet("ok");
+    if(manual)toast(gotChange?"Liste mise à jour":"Déjà à jour");
+    sbTryRender();
+  }catch(e){
+    console.error("[synchro]",e);
+    sbSet("err",sbErrMsg(e),sbFatal(e));SB.ready=true;
+    if(manual)toast("Synchro impossible"+(e&&e.sbShort?" ("+e.sbShort+")":""));
+  }finally{
+    SB.busy=false;
+    if(SB.again||SB.rev!==rev0||SB.dirty){SB.again=false;if(!SB.fatal)sbSchedule(SB.st==="err"?15000:700)}
+  }
+}
+
+/* --- rafraîchissement léger : on ne télécharge la liste que si updated_at a bougé --- */
+async function sbPoll(force){
+  if(!SB_ON||SB.busy||(SB.fatal&&!force)||(document.hidden&&!force))return;
+  sbTryRender();
+  if(SB.dirty||SB.st==="err"){sbSync();return}
+  try{
+    const r=await sbGet(true);
+    if((r?r.ts:null)!==SB.ts)sbSync();
+    else{SB.last=Date.now();if(SB.st!=="ok")sbSet("ok")}
+  }catch(e){console.error("[synchro]",e);sbSet("err",sbErrMsg(e),sbFatal(e))}
+}
+if(SB_ON){
+  setInterval(()=>{sbTryRender();if(++SB.n%8===0)sbPoll()},2000); /* ≈ toutes les 16 s quand l’appli est visible */
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)sbPoll(true);else if(SB.dirty)sbSchedule(300)});
+  window.addEventListener("online",()=>sbPoll(true));
+  window.addEventListener("pageshow",()=>sbPoll(true));
+}
+
 buildMenu();
 document.querySelector(".mb").innerHTML=ic("menu");
 migrate();
 if(!FRESH)save();
 if(!FFRESH)fmSave();
 render();
+if(SB_ON)setTimeout(()=>sbSync(),60);
 if(FRESH&&!okSeed(SEED)&&typeof location!=="undefined"&&location.protocol!=="file:"&&typeof fetch==="function"){
   fetch("seed.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{
     let has=null;try{has=localStorage.getItem("sv1")}catch(e){}

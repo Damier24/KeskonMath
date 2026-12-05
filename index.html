@@ -1931,6 +1931,7 @@ document.addEventListener("input",e=>{
 const SB_URL="https://duttzrqqiiwlfpcjngsmt.supabase.co",
       SB_KEY="sb_publishable_MiQlg3UcEdbsLreRtZSGMw_325Z-SWd",
       SB_TABLE="shared_watchlist",SB_ID="main",SB_BK="sb_base";
+const SB_ENDPOINT=SB_URL+"/rest/v1/"+SB_TABLE; /* https://duttzrqqiiwlfpcjngsmt.supabase.co/rest/v1/shared_watchlist */
 const SB_ON=!!(SB_URL&&SB_KEY&&!/COLLE/.test(SB_KEY));
 var SB={ready:false,busy:false,again:false,dirty:false,rev:0,t:0,due:0,n:0,ts:null,base:null,sig:0,last:0,st:SB_ON?"sync":"off",msg:"",fatal:false,pend:false,fs:FRESH,fm:FFRESH,incoming:false};
 try{const b=JSON.parse(localStorage.getItem(SB_BK));if(b&&b.s&&b.m){SB.base={s:b.s,m:b.m};SB.ts=b.ts||null}}catch(e){}
@@ -2023,18 +2024,17 @@ function sbSpace(lk,L,R,Bm,adopt){
 /* --- réseau (REST Supabase, sans bibliothèque) --- */
 const SB_H={apikey:SB_KEY,"Content-Type":"application/json"};
 SB.auth=true; /* envoie aussi Authorization: Bearer <clé> ; si le serveur répond 401, un 2e essai est fait sans (ou avec) cet en-tête */
-const sbPath=p=>String(p).split("?")[0];
 async function sbHttpErr(r,method,path){
   let tx="",j=null;
   try{tx=await r.text();j=JSON.parse(tx)}catch(x){}
   const msg=j&&typeof j==="object"?[j.code,j.message||j.msg||j.error_description||j.error,j.details,j.hint].filter(Boolean).join(" · "):"";
-  const e=new Error(method+" "+sbPath(path)+" → HTTP "+r.status+" · "+(msg||tx.slice(0,200)||r.statusText||"(corps vide)"));
+  const e=new Error(method+" "+SB_ENDPOINT+" → HTTP "+r.status+" · "+(msg||tx.slice(0,200)||r.statusText||"(corps vide)"));
   e.status=r.status;e.sbShort="HTTP "+r.status;
   return e;
 }
 function sbNetErr(err,method,path){
   const off=typeof navigator!=="undefined"&&navigator.onLine===false;
-  const e=new Error(method+" "+sbPath(path)+" → "+(err&&err.name==="AbortError"?"délai dépassé (timeout)":(err&&err.name||"Erreur")+": "+(err&&err.message||err))+(off?" · navigator.onLine=false":""));
+  const e=new Error(method+" "+SB_ENDPOINT+" → "+(err&&err.name==="AbortError"?"délai dépassé (timeout)":(err&&err.name||"Erreur")+": "+(err&&err.message||err))+(off?" · navigator.onLine=false":""));
   e.net=true;e.sbShort=err&&err.name==="AbortError"?"timeout":String(err&&err.message||err);
   return e;
 }
@@ -2046,7 +2046,7 @@ async function sbFetch(path,opt){
     try{
       const h={...SB_H,...(opt.headers||{})};
       if(SB.auth)h.Authorization="Bearer "+SB_KEY;
-      r=await fetch(SB_URL+"/rest/v1/"+path,{method,body:opt.body,headers:h,signal:c.signal,cache:"no-store"});
+      r=await fetch(SB_ENDPOINT+path,{method,body:opt.body,headers:h,signal:c.signal,cache:"no-store"});
     }catch(err){throw sbNetErr(err,method,path)}
     finally{clearTimeout(t)}
     if(r.ok)return r;
@@ -2056,7 +2056,7 @@ async function sbFetch(path,opt){
   }
 }
 async function sbGet(light){
-  const r=await sbFetch(SB_TABLE+"?id=eq."+SB_ID+"&select="+(light?"updated_at":"payload,updated_at"),{timeout:light?10000:30000});
+  const r=await sbFetch("?id=eq."+SB_ID+"&select="+(light?"updated_at":"payload,updated_at"),{timeout:light?10000:30000});
   const a=await r.json();
   if(!a.length)return null;
   let p=a[0].payload;if(typeof p==="string"){try{p=JSON.parse(p)}catch(e){p=null}}
@@ -2064,12 +2064,12 @@ async function sbGet(light){
 }
 async function sbPatch(payload,ts){
   const f=ts?"updated_at=eq."+encodeURIComponent(ts):"updated_at=is.null";
-  const r=await sbFetch(SB_TABLE+"?id=eq."+SB_ID+"&"+f+"&select=updated_at",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({payload,updated_at:new Date().toISOString()}),timeout:45000});
+  const r=await sbFetch("?id=eq."+SB_ID+"&"+f+"&select=updated_at",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({payload,updated_at:new Date().toISOString()}),timeout:45000});
   const a=await r.json();
   return a.length?a[0].updated_at:null;
 }
 async function sbCreate(payload){
-  const r=await sbFetch(SB_TABLE+"?select=updated_at",{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({id:SB_ID,payload,updated_at:new Date().toISOString()}),timeout:45000});
+  const r=await sbFetch("?select=updated_at",{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({id:SB_ID,payload,updated_at:new Date().toISOString()}),timeout:45000});
   const a=await r.json();
   return a.length?a[0].updated_at:null;
 }
@@ -2086,7 +2086,7 @@ function sbSet(st,msg,fatal){
   const e=document.getElementById("sbs");if(e){e.textContent=sbText();e.classList.toggle("err",st==="err")}
 }
 function sbBlock(){
-  return`<div class="it"><div class="hd"><div class="t">Synchro partagée</div></div><p class="sub" style="margin:6px 0 10px">Séries et films sont partagés avec l’autre personne : tes modifs partent toutes seules et les siennes arrivent en quelques secondes (et au retour sur l’appli).</p>
+  return`<div class="it"><div class="hd"><div class="t">Synchro partagée</div></div><p class="sub" style="margin:6px 0 6px">Séries et films sont partagés avec l’autre personne : tes modifs partent toutes seules et les siennes arrivent en quelques secondes (et au retour sur l’appli).</p><p class="sub" style="margin:0 0 10px;font-size:12px;opacity:.7;word-break:break-all">${esc(SB_ENDPOINT)} · id = ${esc(SB_ID)}</p>
     <div class="row"><button class="btn" data-a="sbsync">Synchroniser maintenant</button></div><div class="msg${SB.st==="err"?" err":""}" id="sbs">${esc(sbText())}</div></div>`;
 }
 function sbErrMsg(e){

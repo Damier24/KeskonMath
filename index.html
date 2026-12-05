@@ -76,6 +76,8 @@ details{border-radius:18px;padding:12px 16px;margin-bottom:14px}
 summary{cursor:pointer;color:var(--rl)}
 .msg{color:var(--ok);font-size:13px;margin-top:8px}
 .msg.err{color:#fca5a5}
+#sbs{overflow-wrap:anywhere;word-break:break-word}
+.sbd{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.3);color:var(--mu);font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;max-height:170px;overflow:auto;user-select:text;-webkit-user-select:text}
 #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;border-radius:99px;padding:9px 18px;font-size:14px;transition:opacity .25s,transform .3s cubic-bezier(.2,.8,.2,1);z-index:20;max-width:90vw;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .cw{display:flex;gap:14px}
@@ -2021,42 +2023,57 @@ function sbSpace(lk,L,R,Bm,adopt){
   return{obj,changed:!sbSameList(Ls,obj[lk])||(L.cat||0)!==cat,push:!sbSameList(Rs,obj[lk])||(R.cat||0)!==cat};
 }
 
-/* --- réseau (REST Supabase, sans bibliothèque) --- */
+/* --- réseau (REST Supabase, sans bibliothèque) ---
+   En-têtes envoyés : apikey + Content-Type (+ Prefer pour les écritures). Aucun en-tête Authorization. */
+const SB_ROW=SB_ENDPOINT+"?id=eq."+SB_ID; /* https://duttzrqqiiwlfpcjngsmt.supabase.co/rest/v1/shared_watchlist?id=eq.main */
 const SB_H={apikey:SB_KEY,"Content-Type":"application/json"};
-SB.auth=true; /* envoie aussi Authorization: Bearer <clé> ; si le serveur répond 401, un 2e essai est fait sans (ou avec) cet en-tête */
-async function sbHttpErr(r,method,path){
-  let tx="",j=null;
-  try{tx=await r.text();j=JSON.parse(tx)}catch(x){}
+SB.det=null;
+function sbDetText(){
+  const d=SB.det;
+  if(!d)return"Aucune requête envoyée pour l’instant.";
+  const L=[d.m+" "+d.url,"En-têtes : "+d.h.join(", ")];
+  if(d.err)L.push("Erreur réseau : "+d.err);
+  else{L.push("Réponse : HTTP "+d.status+(d.st?" "+d.st:""));L.push("Corps ("+d.len+" car.) : "+(d.body||"(vide)")+(d.len>d.body.length?" …":""))}
+  L.push("à "+new Date(d.t).toLocaleTimeString("fr-FR"));
+  return L.join("\n");
+}
+function sbDet(d){SB.det={...d,t:Date.now()};const e=document.getElementById("sbd");if(e)e.textContent=sbDetText()}
+function sbHttpErr(r,tx,method,url){
+  let j=null;try{j=JSON.parse(tx)}catch(x){}
   const msg=j&&typeof j==="object"?[j.code,j.message||j.msg||j.error_description||j.error,j.details,j.hint].filter(Boolean).join(" · "):"";
-  const e=new Error(method+" "+SB_ENDPOINT+" → HTTP "+r.status+" · "+(msg||tx.slice(0,200)||r.statusText||"(corps vide)"));
+  const e=new Error(method+" "+url+" → HTTP "+r.status+" · "+(msg||tx.slice(0,200)||r.statusText||"(corps vide)"));
   e.status=r.status;e.sbShort="HTTP "+r.status;
   return e;
 }
-function sbNetErr(err,method,path){
+function sbNetText(err,ms){
   const off=typeof navigator!=="undefined"&&navigator.onLine===false;
-  const e=new Error(method+" "+SB_ENDPOINT+" → "+(err&&err.name==="AbortError"?"délai dépassé (timeout)":(err&&err.name||"Erreur")+": "+(err&&err.message||err))+(off?" · navigator.onLine=false":""));
-  e.net=true;e.sbShort=err&&err.name==="AbortError"?"timeout":String(err&&err.message||err);
-  return e;
+  return(err&&err.name==="AbortError"?"AbortError : délai dépassé ("+Math.round(ms/1000)+" s)":(err&&err.name||"Erreur")+": "+(err&&err.message||err))+(off?" · navigator.onLine=false":"");
 }
-async function sbFetch(path,opt){
-  opt=opt||{};const method=opt.method||"GET";
-  for(let k=0;k<2;k++){
-    const c=new AbortController(),t=setTimeout(()=>c.abort(),opt.timeout||20000);
-    let r;
-    try{
-      const h={...SB_H,...(opt.headers||{})};
-      if(SB.auth)h.Authorization="Bearer "+SB_KEY;
-      r=await fetch(SB_ENDPOINT+path,{method,body:opt.body,headers:h,signal:c.signal,cache:"no-store"});
-    }catch(err){throw sbNetErr(err,method,path)}
-    finally{clearTimeout(t)}
-    if(r.ok)return r;
-    const e=await sbHttpErr(r,method,path);
-    if(r.status===401){SB.auth=!SB.auth;if(k===0)continue} /* 2e essai avec l’autre variante ; si les deux échouent on revient à la variante demandée */
+async function sbFetch(url,opt){
+  opt=opt||{};const method=opt.method||"GET",ms=opt.timeout||20000;
+  const h={...SB_H,...(opt.headers||{})};
+  const d={m:method,url,h:Object.keys(h)};
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  let r,tx="";
+  try{
+    r=await fetch(url,{method,body:opt.body,headers:h,signal:c.signal,cache:"no-store"});
+    tx=await r.text();
+  }catch(err){
+    const txt=sbNetText(err,ms);
+    sbDet({...d,err:txt});
+    const e=new Error(method+" "+url+" → "+txt);
+    e.net=true;e.sbShort=err&&err.name==="AbortError"?"timeout":String(err&&err.message||err);
     throw e;
-  }
+  }finally{clearTimeout(t)}
+  sbDet({...d,status:r.status,st:r.statusText,len:tx.length,body:tx.slice(0,r.ok?300:1500)});
+  if(!r.ok)throw sbHttpErr(r,tx,method,url);
+  return{ok:true,status:r.status,json:async()=>{
+    if(!tx)return[];
+    try{return JSON.parse(tx)}catch(x){const e=new Error(method+" "+url+" → HTTP "+r.status+" mais réponse non JSON : "+tx.slice(0,120));e.sbShort="réponse non JSON";throw e}
+  }};
 }
 async function sbGet(light){
-  const r=await sbFetch("?id=eq."+SB_ID+"&select="+(light?"updated_at":"payload,updated_at"),{timeout:light?10000:30000});
+  const r=await sbFetch(SB_ROW+"&select="+(light?"updated_at":"payload,updated_at"),{timeout:light?10000:30000});
   const a=await r.json();
   if(!a.length)return null;
   let p=a[0].payload;if(typeof p==="string"){try{p=JSON.parse(p)}catch(e){p=null}}
@@ -2064,12 +2081,12 @@ async function sbGet(light){
 }
 async function sbPatch(payload,ts){
   const f=ts?"updated_at=eq."+encodeURIComponent(ts):"updated_at=is.null";
-  const r=await sbFetch("?id=eq."+SB_ID+"&"+f+"&select=updated_at",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({payload,updated_at:new Date().toISOString()}),timeout:45000});
+  const r=await sbFetch(SB_ROW+"&"+f+"&select=updated_at",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({payload,updated_at:new Date().toISOString()}),timeout:45000});
   const a=await r.json();
   return a.length?a[0].updated_at:null;
 }
 async function sbCreate(payload){
-  const r=await sbFetch("?select=updated_at",{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({id:SB_ID,payload,updated_at:new Date().toISOString()}),timeout:45000});
+  const r=await sbFetch(SB_ENDPOINT+"?select=updated_at",{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({id:SB_ID,payload,updated_at:new Date().toISOString()}),timeout:45000});
   const a=await r.json();
   return a.length?a[0].updated_at:null;
 }
@@ -2087,12 +2104,12 @@ function sbSet(st,msg,fatal){
 }
 function sbBlock(){
   return`<div class="it"><div class="hd"><div class="t">Synchro partagée</div></div><p class="sub" style="margin:6px 0 6px">Séries et films sont partagés avec l’autre personne : tes modifs partent toutes seules et les siennes arrivent en quelques secondes (et au retour sur l’appli).</p><p class="sub" style="margin:0 0 10px;font-size:12px;opacity:.7;word-break:break-all">${esc(SB_ENDPOINT)} · id = ${esc(SB_ID)}</p>
-    <div class="row"><button class="btn" data-a="sbsync">Synchroniser maintenant</button></div><div class="msg${SB.st==="err"?" err":""}" id="sbs">${esc(sbText())}</div></div>`;
+    <div class="row"><button class="btn" data-a="sbsync">Synchroniser maintenant</button></div><div class="msg${SB.st==="err"?" err":""}" id="sbs">${esc(sbText())}</div><pre class="sbd" id="sbd">${esc(sbDetText())}</pre></div>`;
 }
 function sbErrMsg(e){
   if(e&&e.sbMsg)return e.sbMsg;
   const m=(e&&e.message)||String(e),st=e&&e.status;let h="";
-  if(st===401)h="clé ou en-tête Authorization refusé";
+  if(st===401)h="clé apikey refusée (aucun en-tête Authorization n’est envoyé)";
   else if(st===403)h="policy RLS manquante pour le rôle anon";
   else if(st===404)h="table ou route introuvable";
   else if(e&&e.net)h="le navigateur ne détaille pas la cause : URL/DNS, CORS ou réseau coupé";

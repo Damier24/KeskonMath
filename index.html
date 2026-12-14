@@ -643,9 +643,9 @@ document.addEventListener("click",e=>{if(!e.target.closest("#menu,.mb"))closeMen
 function viewData(){
   return `<div class="it"><div class="hd"><div class="t">TMDB</div></div><p class="sub" style="margin:6px 0 10px">Clé API v3 ou jeton v4. Jaquettes, notes et résumés sont mis en cache dans ta liste.</p>
     <div class="row"><input id="tk" value="${esc(getKey())}" style="flex:1;min-width:180px" autocomplete="off"><button class="btn g" data-a="savekey">Enregistrer</button><button class="btn" data-a="sync">Synchroniser TMDB</button></div><div class="msg" id="sm"></div></div>
-    <p class="sub">Copie le JSON pour sauvegarder ta liste, ou colle-en un pour la restaurer. Les données sont déjà gardées dans ce navigateur.</p>
-    <div class="row" style="margin-bottom:10px"><button class="btn" data-a="exp">Exporter</button><button class="btn g" data-a="cp">Copier</button><button class="btn g" data-a="imp">Importer le texte</button><input type="file" id="fi" accept=".json,application/json"></div>
-    <textarea id="ta" spellcheck="false" placeholder="JSON ici"></textarea><div class="msg" id="dm">${esc(MSG)}</div>
+    <p class="sub">Sauvegarde ta liste de séries dans un petit fichier (keskon-math.json) ou restaure-la depuis un fichier .json ou .txt. L’import remplace uniquement les séries. Les données restent aussi gardées dans ce navigateur.</p>
+    <div class="row" style="margin-bottom:10px"><button class="btn" data-a="exp">Exporter</button><button class="btn g" data-a="imp">Importer</button><input type="file" id="fi" accept=".json,.txt,application/json,text/plain" style="display:none"></div>
+    <div class="msg" id="dm">${esc(MSG)}</div>
     ${(n=>n?`<p class="sub">${n} série(s) masquée(s). <button class="x" data-a="unhide">Tout réafficher</button></p>`:"")(S.shows.filter(s=>s.h).length)}
     <p><button class="x" data-a="rzs">Réinitialiser les séries vues</button></p>
     <p><button class="x" data-a="reset">Réinitialiser avec la liste d’origine</button></p>`;
@@ -654,10 +654,10 @@ function viewData(){
 const ENG={
   series:{list:()=>S.shows,noun:"série",seen:"vue",home:"Keskon math ?",aria:"Noter la série",VT:()=>VT,
     views:{home:()=>viewHome(),seen:()=>viewSeen(),disc:()=>viewDisc(),watch:()=>viewWatch(),browse:()=>viewBrowse(),vibe:()=>viewVibe(),data:()=>viewData()},
-    file:"#fi",ta:"#ta",imp:()=>doImport()},
+    file:"#fi"},
   films:{list:()=>FM.movies,noun:"film",seen:"vu",home:"Anvy de Fylm ?",aria:"Noter le film",VT:()=>FVT,
     views:{home:()=>fmViewHome(),seen:()=>fmViewSeen(),disc:()=>fmViewDisc(),watch:()=>fmViewWatch(),browse:()=>fmViewBrowse(),vibe:()=>fmViewVibe(),data:()=>fmViewData()},
-    file:"#fmfi",ta:"#fmta",imp:()=>fmDoImport(),after:()=>{if(tab!=="home"&&tab!=="data")fmHydrateVisible()}}
+    file:"#fmfi",after:()=>{if(tab!=="home"&&tab!=="data")fmHydrateVisible()}}
 };
 let CNTH="";
 function render(){
@@ -673,22 +673,10 @@ function render(){
   ANIM="";
   if(MDIR){const m=$("#main");m.classList.remove("tsR","tsL");void m.offsetWidth;m.classList.add("ts"+MDIR);MDIR=""}
   if(tab==="browse")document.querySelectorAll(".rowh").forEach(updProg);
-  if(tab==="data"){const fi=$(E.file);if(fi)fi.onchange=e=>{
-    const f=e.target.files[0];if(!f)return;
-    const r=new FileReader();r.onload=()=>{$(E.ta).value=r.result;E.imp()};r.readAsText(f);
-  }}
+  if(tab==="data"){const fi=$(E.file);if(fi)fi.onchange=()=>{const f=fi.files[0];fi.value="";if(f)importFile(MODE,f)}}
   if(E.after)E.after();
 }
 
-function doImport(){
-  try{
-    const d=JSON.parse($("#ta").value);
-    if(!d||!Array.isArray(d.shows))throw 0;
-    S={shows:d.shows.filter(s=>s&&s.t&&Array.isArray(s.g)).map(s=>({id:s.id||mk(s.t,s.y,[],0).id,t:String(s.t),y:+s.y||0,g:s.g.filter(t=>TAGS[t]),seen:!!s.seen,h:!!s.h,w:!!s.w,r:Math.min(5,Math.max(0,Math.round((+s.r||0)*2)/2)),tmdb_id:+s.tmdb_id||0,poster_path:String(s.poster_path||""),tmdb_vote:+s.tmdb_vote||0,overview:String(s.overview||""),overview_full:String(s.overview_full||""),...(s.tmdb_votes!=null?{tmdb_votes:+s.tmdb_votes}:{}),...(s.episodes?{episodes:+s.episodes}:{}),...(s.runtime?{runtime:+s.runtime}:{}),...(s.seasons?{seasons:+s.seasons}:{}),...(Array.isArray(s.genres)?{genres:s.genres}:{}),...(s.trailer!=null?{trailer:String(s.trailer)}:{}),from:Array.isArray(s.from)?s.from:[]}))};
-    S=dedupe(S);migrate();save();clearUndo();MSG="Import réussi.";
-  }catch(e){MSG="JSON invalide : rien n’a été modifié."}
-  const keep=MSG;render();$("#dm").textContent=keep;MSG="";
-}
 
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-a]");if(!b)return;
@@ -811,12 +799,8 @@ document.addEventListener("click",e=>{
   else if(a==="savekey"){try{const v=$("#tk").value.trim();v?localStorage.setItem("sv_key",v):localStorage.removeItem("sv_key")}catch(x){}status("Clé enregistrée.")}
   else if(a==="clr"){F.clear();SP=null;PG=1;render();fillFp()}
   else if(a==="surp"){SH=[];openSurp()}
-  else if(a==="exp"){$("#ta").value=JSON.stringify(S,null,1);$("#dm").textContent="Export prêt."}
-  else if(a==="cp"){
-    const ta=$("#ta");if(!ta.value)ta.value=JSON.stringify(S,null,1);
-    copyField(ta,$("#dm"))
-  }
-  else if(a==="imp")doImport();
+  else if(a==="exp")exportBackup("series");
+  else if(a==="imp"){const f=$("#fi");if(f)f.click()}
   else if(a==="reset"&&confirm("Remplacer ta liste par celle d’origine ?")){S={shows:[...parse(SEEN,true),...parse(CAT,false)],cat:2};PG=1;clearUndo();save();render()}
 });
 const TK="31f212902477512e22544f0a90852ce0",BAD=[99,10762,10763,10764,10766,10767],GT={80:["crime"],9648:["mystere"],10765:["sf"],10768:["pouvoir"],10759:["thriller"],16:["anim"]};
@@ -1264,12 +1248,51 @@ function doUndo(){
   u.fn();
 }
 document.addEventListener("pointermove",e=>{const c=e.target.closest&&e.target.closest(".it");if(c){const r=c.getBoundingClientRect();c.style.setProperty("--mx",e.clientX-r.left+"px");c.style.setProperty("--my",e.clientY-r.top+"px")}});
-async function copyField(ta,out){
-  const txt=ta.value;let ok=false;
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(txt);ok=true}}catch(x){}
-  if(!ok){try{ta.focus();ta.select();ta.setSelectionRange(0,txt.length);ok=document.execCommand("copy")}catch(x){}}
-  else ta.select();
-  out.textContent=ok?"Copié.":"Sélectionné : copie-le à la main."
+const normShow=s=>({id:s.id||mk(s.t,s.y,[],0).id,t:String(s.t),y:+s.y||0,g:s.g.filter(t=>TAGS[t]),seen:!!s.seen,h:!!s.h,w:!!s.w,r:Math.min(5,Math.max(0,Math.round((+s.r||0)*2)/2)),tmdb_id:+s.tmdb_id||0,poster_path:String(s.poster_path||""),tmdb_vote:+s.tmdb_vote||0,overview:String(s.overview||""),overview_full:String(s.overview_full||""),...(s.tmdb_votes!=null?{tmdb_votes:+s.tmdb_votes}:{}),...(s.episodes?{episodes:+s.episodes}:{}),...(s.runtime?{runtime:+s.runtime}:{}),...(s.seasons?{seasons:+s.seasons}:{}),...(Array.isArray(s.genres)?{genres:s.genres}:{}),...(s.trailer!=null?{trailer:String(s.trailer)}:{}),from:Array.isArray(s.from)?s.from:[]});
+const normMovie=m=>({id:m.id||fmMk(m.t,m.y,[],false).id,t:String(m.t),y:+m.y||0,g:m.g.filter(t=>TAGS[t]),seen:!!m.seen,h:!!m.h,w:!!m.w,r:Math.min(5,Math.max(0,Math.round((+m.r||0)*2)/2)),tmdb_id:+m.tmdb_id||0,poster_path:String(m.poster_path||""),tmdb_vote:+m.tmdb_vote||0,overview:String(m.overview||""),overview_full:String(m.overview_full||""),...(m.tmdb_votes!=null?{tmdb_votes:+m.tmdb_votes}:{}),...(m.runtime?{runtime:+m.runtime}:{}),...(Array.isArray(m.genres)?{genres:m.genres}:{}),...(m.trailer!=null?{trailer:String(m.trailer)}:{}),from:Array.isArray(m.from)?m.from:[]});
+/* Sauvegarde : un seul moteur, deux univers étanches (séries = S / "sv1", films = FM / "fm1"). */
+const BK={
+  series:{file:"keskon-math",name:"Keskon Math",list:"shows",one:"série",many:"séries",seen:"vues",out:"#dm",fin:"#fi",
+    get:()=>S,norm:normShow,wrap:l=>({shows:l}),set:d=>{S=dedupe(d);migrate()},sv:()=>save()},
+  films:{file:"anvy-de-fylm",name:"Anvy de Fylm",list:"movies",one:"film",many:"films",seen:"vus",out:"#fmdm",fin:"#fmfi",
+    get:()=>FM,norm:normMovie,wrap:l=>({movies:l,cat:1}),set:d=>{FM=fmDedupe(d)},sv:()=>fmSave()}
+};
+const bkSay=(k,m)=>{const e=$(BK[k].out);if(e)e.textContent=m};
+/* Allège le cache TMDB : champs vides omis (l’import remet les valeurs par défaut),
+   synopsis long omis quand un tmdb_id permet de le re-télécharger à l’ouverture de la fiche. */
+const slimItem=o=>{const r={};for(const k in o){const v=o[k];
+  if(k!=="id"&&k!=="t"&&k!=="g"&&k!=="trailer"&&(v==null||v===""||v===0||v===false||(Array.isArray(v)&&!v.length)))continue;
+  if(k==="overview_full"&&o.tmdb_id>0)continue;
+  r[k]=v}return r};
+function exportBackup(k){
+  const c=BK[k],items=c.get()[c.list].map(slimItem),txt=JSON.stringify({[c.list]:items});
+  const blob=new Blob([txt],{type:"application/json;charset=utf-8"}),a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=c.file+".json";a.style.display="none";
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  bkSay(k,"Export prêt : "+c.file+".json ("+items.length+" "+(items.length>1?c.many:c.one)+", "+Math.max(1,Math.round(blob.size/1024))+" Ko).");
+}
+function importBackup(k,text){
+  const c=BK[k],o=BK[k==="series"?"films":"series"];let msg,undo=null;
+  try{
+    text=String(text).replace(/^\uFEFF/,"").trim();
+    if(!text)throw"Le fichier est vide.";
+    let d;try{d=JSON.parse(text)}catch(e){throw"Ce fichier n’est pas un JSON lisible."}
+    if(!d||!Array.isArray(d[c.list]))throw d&&Array.isArray(d[o.list])?"Ce fichier contient des "+o.many+" : importe-le dans "+o.name+".":"Format non reconnu (liste de "+c.many+" introuvable).";
+    const items=d[c.list].filter(x=>x&&x.t&&Array.isArray(x.g)).map(c.norm);
+    if(!items.length)throw"Aucune "+c.one+" valide dans ce fichier.";
+    const prev=c.get();c.set(c.wrap(items));c.sv();clearUndo();
+    const L=c.get()[c.list],n=L.length,sn=L.filter(x=>x.seen).length;
+    msg="Import réussi : "+n+" "+(n>1?c.many:c.one)+" ("+sn+" "+(sn>1?c.seen:c.seen.replace(/s$/,""))+") "+(n>1?"remplacent":"remplace")+" ta liste "+(k==="series"?"de séries":"de films")+".";
+    undo=()=>{c.set(prev);c.sv();render();bkSay(k,"Import annulé : ancienne liste restaurée.")};
+  }catch(e){msg="Import annulé : "+(typeof e==="string"?e:"fichier invalide.")+" Rien n’a été modifié."}
+  render();bkSay(k,msg);if(undo)toast("Liste remplacée",undo,8000);
+}
+function importFile(k,f){
+  if(f.size>30*1024*1024)return bkSay(k,"Import annulé : fichier trop volumineux. Rien n’a été modifié.");
+  const r=new FileReader();
+  r.onload=()=>importBackup(k,r.result);
+  r.onerror=()=>bkSay(k,"Import annulé : lecture du fichier impossible. Rien n’a été modifié.");
+  r.readAsText(f,"utf-8");
 }
 function buildMenu(){
   const items=[["home","Accueil"],["seen","Déjà vues"],["disc","À découvrir"],["watch","Watchlist"],["browse","Parcourir"],["vibe","Vibe Check"],["data","Sauvegarde"]];
@@ -1543,23 +1566,14 @@ function fmViewWatch(){
 function fmViewData(){
   return `<div class="it"><div class="hd"><div class="t">TMDB Films</div></div><p class="sub" style="margin:6px 0 10px">Clé API v3 ou jeton v4. Affiches, durées, notes et résumés des films sont mis en cache séparément des séries.</p>
     <div class="row"><input id="fmtk" value="${esc(fmGetKey())}" style="flex:1;min-width:180px" autocomplete="off"><button class="btn g" data-a="fmsavekey">Enregistrer</button><button class="btn" data-a="fmsync">Synchroniser TMDB</button></div><div class="msg" id="fmsm"></div></div>
-    <p class="sub">Copie le JSON pour sauvegarder ta liste films, ou colle-en un pour la restaurer.</p>
-    <div class="row" style="margin-bottom:10px"><button class="btn" data-a="fmexp">Exporter</button><button class="btn g" data-a="fmcp">Copier</button><button class="btn g" data-a="fmimp">Importer le texte</button><input type="file" id="fmfi" accept=".json,application/json"></div>
-    <textarea id="fmta" spellcheck="false" placeholder="JSON films ici"></textarea><div class="msg" id="fmdm">${esc(FMSG)}</div>
+    <p class="sub">Sauvegarde ta liste de films dans un petit fichier (anvy-de-fylm.json) ou restaure-la depuis un fichier .json ou .txt. L’import remplace uniquement les films. Les données restent aussi gardées dans ce navigateur.</p>
+    <div class="row" style="margin-bottom:10px"><button class="btn" data-a="fmexp">Exporter</button><button class="btn g" data-a="fmimp">Importer</button><input type="file" id="fmfi" accept=".json,.txt,application/json,text/plain" style="display:none"></div>
+    <div class="msg" id="fmdm">${esc(FMSG)}</div>
     ${(n=>n?`<p class="sub">${n} film(s) masqué(s). <button class="x" data-a="fmunhide">Tout réafficher</button></p>`:"")(FM.movies.filter(m=>m.h).length)}
     <p><button class="x" data-a="fmrzs">Réinitialiser les films vus</button></p>
     <p><button class="x" data-a="fmreset">Réinitialiser avec la liste d’origine</button></p>`;
 }
 
-function fmDoImport(){
-  try{
-    const d=JSON.parse($("#fmta").value);
-    if(!d||!Array.isArray(d.movies))throw 0;
-    FM={movies:d.movies.filter(m=>m&&m.t&&Array.isArray(m.g)).map(m=>({id:m.id||fmMk(m.t,m.y,[],false).id,t:String(m.t),y:+m.y||0,g:m.g.filter(t=>TAGS[t]),seen:!!m.seen,h:!!m.h,w:!!m.w,r:Math.min(5,Math.max(0,Math.round((+m.r||0)*2)/2)),tmdb_id:+m.tmdb_id||0,poster_path:String(m.poster_path||""),tmdb_vote:+m.tmdb_vote||0,overview:String(m.overview||""),overview_full:String(m.overview_full||""),...(m.tmdb_votes!=null?{tmdb_votes:+m.tmdb_votes}:{}),...(m.runtime?{runtime:+m.runtime}:{}),...(Array.isArray(m.genres)?{genres:m.genres}:{}),...(m.trailer!=null?{trailer:String(m.trailer)}:{}),from:Array.isArray(m.from)?m.from:[]})),cat:1};
-    FM=fmDedupe(FM);fmSave();clearUndo();FMSG="Import films réussi.";
-  }catch(e){FMSG="JSON invalide : rien n’a été modifié."}
-  const keep=FMSG;render();const dm=$("#fmdm");if(dm)dm.textContent=keep;FMSG="";
-}
 
 const fmGetKey=()=>{try{return localStorage.getItem(FM_KEY)||TK}catch(e){return TK}};
 const fmStatus=m=>{const e=$("#fmsm");if(e)e.textContent=m};
@@ -2102,12 +2116,8 @@ function fmClick(b,a,id,v){
   else if(a==="fmsavekey"){try{const val=$("#fmtk").value.trim();val?localStorage.setItem(FM_KEY,val):localStorage.removeItem(FM_KEY)}catch(x){}fmStatus("Clé enregistrée.")}
   else if(a==="fmclr"){FF.clear();FSP=null;FPG=1;render();fmFillFp()}
   else if(a==="fmsurp"){FSH=[];fmOpenSurp()}
-  else if(a==="fmexp"){$("#fmta").value=JSON.stringify(FM,null,1);$("#fmdm").textContent="Export films prêt."}
-  else if(a==="fmcp"){
-    const ta=$("#fmta");if(!ta.value)ta.value=JSON.stringify(FM,null,1);
-    copyField(ta,$("#fmdm"))
-  }
-  else if(a==="fmimp")fmDoImport();
+  else if(a==="fmexp")exportBackup("films");
+  else if(a==="fmimp"){const f=$("#fmfi");if(f)f.click()}
   else if(a==="fmreset"&&confirm("Remplacer ta liste films par celle d’origine ?")){FM={movies:fmParse(FM_CAT),cat:1};FPG=1;FSH=[];FSP=null;FF.clear();fmVClear();clearUndo();fmSave();render()}
 }
 document.addEventListener("change",e=>{if(e.target.id==="fmsrt"){FSORT=e.target.value;FPG=1;render()}});
